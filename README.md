@@ -19,6 +19,14 @@ Use `ToolCatalog` to register tool contracts and handlers. Call `scimeld.run()` 
 
 The available methods are `scimeld`, `react`, and `scitoolagent`. SciMeld accepts the ablations `wo-exp`, `wo-parallel`, `wo-early-stop`, `wo-local-repair`, and `wo-all` through the `scimeld_ablation` option.
 
+## Baselines
+
+ReAct and SciToolAgent are included in this package. Additional baseline implementations are available in their upstream repositories.
+
+- [ChemCrow](https://github.com/ur-whitelab/chemcrow-public)
+- [CACTUS](https://github.com/pnnl/cactus)
+- [LLMCompiler](https://github.com/SqueezeAILab/LLMCompiler)
+
 ## License
 
 [MIT](LICENSE). The SciToolAgent baseline adapts code from the [upstream SciToolAgent repository](https://github.com/HICAI-ZJU/SciToolAgent/tree/ac1cf19fcef84e69f149db6da424afe4e9b2f11f), copyright 2024 Jing Yu.
