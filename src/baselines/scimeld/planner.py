@@ -86,7 +86,7 @@ class Planner:
         self.prompt = (Path(__file__).parent / "prompts/planner.md").read_text() + protocol
         self.decomposition_prompt = (Path(__file__).parent / "prompts/decompose.md").read_text() + protocol
 
-    def plan(self, task, *, dataset="full", assets=None):
+    def plan(self, task, *, dataset="custom", assets=None):
         public = public_task(task)
         embedding_baseline = deepcopy(self.knowledge.embedding.stats)
         report = {
