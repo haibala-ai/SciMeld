@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scimeld"
+version = "0.1.0"
+description = "SciMeld tool orchestration and portable baselines"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["httpx>=0.27", "jsonschema>=4.20"]
+
+[project.scripts]
+scimeld-demo = "scimeld.demo:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["scimeld*"]
+
+[tool.setuptools.package-data]
+"scimeld.baselines.react" = ["*.md", "*.json"]
+"scimeld.baselines.scimeld" = ["*.json", "prompts/*.md"]
+"scimeld.baselines.scitoolagent" = ["*.md", "*.json"]
+
+[tool.setuptools]
+license-files = ["LICENSE"]
