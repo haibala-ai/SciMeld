@@ -1,8 +1,7 @@
 """Reflexion: bounded ReAct trials, public-feedback evaluation and verbal memory.
 
-Adapted from noahshinn/reflexion's ReactReflectAgent. SciMeld has no public
-answer-key reward, so the evaluator uses actual execution feedback and model
-self-evaluation. All roles share one resource ledger and production trajectory.
+Adapted from noahshinn/reflexion's ReactReflectAgent. The evaluator uses the
+task and execution evidence. All roles share one resource ledger and trajectory.
 """
 
 # MIT License
@@ -154,7 +153,7 @@ def run_reflexion(
             **config,
         },
     }
-    stats, observations, failures, repetition_state = {}, {}, {}, {}
+    stats, observations = {}, {}
     memory = []
     calls = []
     answer = failure = None
@@ -173,18 +172,27 @@ def run_reflexion(
         atomic_json(path, trajectory)
 
     def evidence():
-        return [
+        scientific = [row for row in observations.values() if row.get("kind") == "scientific"]
+        recent = [
             {
                 "observation_id": row["observation_id"],
                 "tool": row["tool"],
                 "status": row["status"],
-                "arguments": preview(row["arguments"], 1200),
-                "output": preview(row["output"], 1600),
-                "error": row.get("error"),
+                "arguments": preview(row["arguments"], 512),
+                "output": preview(row["output"], 900),
+                "error": preview(row.get("error"), 400),
             }
-            for row in observations.values()
-            if row.get("kind") == "scientific"
+            for row in scientific[-8:]
         ]
+        return {"recent": recent, "earlier_ids": [row["observation_id"] for row in scientific[:-8]]}
+
+    def terminal_failure(result):
+        reason = result.get("failure_reason")
+        if result.get("infrastructure_failure"):
+            return reason or "InfrastructureFailure"
+        if reason in {"TaskDeadline", "ModelRequestBudget"}:
+            return reason
+        return None
 
     def phase(role, trial, schema, extra):
         resources.check()
@@ -263,8 +271,6 @@ def run_reflexion(
                 counter_offsets={key: stats.get(key, 0) for key in (
                     "scientific_calls", "discovery_calls", "model_turns"
                 )},
-                failures=failures,
-                repetition_state=repetition_state,
                 persist=False,
                 on_update=update,
                 resources=resources,
@@ -275,8 +281,6 @@ def run_reflexion(
         record["failure_reason"] = result["failure_reason"]
         if result.get("infrastructure_failure"):
             trajectory["infrastructure_failure"] = result["infrastructure_failure"]
-        if result["failure_reason"] in {"TaskDeadline", "ModelRequestBudget", "RepeatedToolLoop"}:
-            raise ResourceLimit(result["failure_reason"])
         return result
 
     save()
@@ -291,8 +295,14 @@ def run_reflexion(
                 "failure_reason": attempt["failure_reason"],
             }
             trajectory["trials"].append(record)
+            failure = terminal_failure(attempt)
+            if failure:
+                break
             if attempt["status"] == "completed":
                 review = phase("review", trial, EVALUATION_SCHEMA, {"candidate_answer": candidate})
+                failure = terminal_failure(review)
+                if failure:
+                    break
                 feedback = review["final_answer"] if review["status"] == "completed" else {
                     "success": False, "feedback": review["failure_reason"] or "Self-evaluation failed"
                 }
@@ -310,8 +320,8 @@ def run_reflexion(
                     "previous_attempt": {
                         **record,
                         "decisions": [
-                            {key: step[key] for key in ("type", "decision", "error") if key in step}
-                            for step in attempt["steps"]
+                            {key: preview(step[key], 600) for key in ("type", "decision", "error") if key in step}
+                            for step in attempt["steps"][-8:]
                         ],
                     },
                     "evaluation_feedback": feedback,

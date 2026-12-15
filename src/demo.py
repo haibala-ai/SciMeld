@@ -9,7 +9,7 @@ from .baselines.scimeld.context import request_payload
 
 QUESTION = "Add the integers, then scale the sum by the provided factor."
 VALUES = {"values": [2, 4], "factor": 3}
-METHODS = ("scimeld", "react", "scitoolagent")
+METHODS = ("scimeld", "react", "reflexion", "scitoolagent")
 
 
 def object_schema(**fields):
@@ -91,6 +91,15 @@ class DemoClient:
         ]
         if method == "react":
             sequence.insert(0, action("DescribeTools", tools=["SumIntegers", "ScaleInteger"]))
+        elif method == "reflexion":
+            corrected = sequence[-1]
+            sequence[-1:] = [
+                {"finish": {"result": 17}},
+                {"finish": {"success": False, "feedback": "The answer differs from the observed result."}},
+                {"finish": {"reflection": "Use the recorded ScaleInteger output directly."}},
+                corrected,
+                {"finish": {"success": True, "feedback": "The answer matches the observed result."}},
+            ]
         elif method == "scitoolagent":
             sequence.insert(0, {"finish": {"plan": ["SumIntegers", "ScaleInteger"]}})
         self.actions = iter(sequence)
@@ -119,8 +128,9 @@ class DemoClient:
 
 def run_demo(method, trace_dir):
     options = {"config": {"review_batch_size": 1}} if method == "scimeld" else {}
+    embedding = demo_embeddings() if method in {"scimeld", "scitoolagent"} else None
     return run(method, QUESTION, catalog=sample_catalog(), client=DemoClient(method),
-               trace_dir=trace_dir, embedding=demo_embeddings(), inputs=VALUES,
+               trace_dir=trace_dir, embedding=embedding, inputs=VALUES,
                answer_schema=ANSWER, case_id=f"demo-{method}", task_timeout=30,
                max_model_requests=30, **options)
 

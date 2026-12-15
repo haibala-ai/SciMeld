@@ -11,7 +11,8 @@ import httpx
 from scimeld import OpenAICompatible, ToolCatalog, run
 from scimeld.baselines.scimeld.knowledge import ToolKnowledge
 from scimeld.baselines.scitoolagent.retrieval import GraphRetriever
-from scimeld.demo import ANSWER, DemoClient, METHODS, QUESTION, VALUES, demo_embeddings, run_demo, sample_catalog
+from scimeld.demo import ANSWER, DemoClient, METHODS, QUESTION, VALUES, action, demo_embeddings, run_demo, sample_catalog
+from scimeld.models.communication import CommunicationError
 
 
 class PortableTest(unittest.TestCase):
@@ -26,6 +27,62 @@ class PortableTest(unittest.TestCase):
                     trace = json.loads(Path(report["trace_path"]).read_text())
                     self.assertEqual(trace["baseline"], method)
                     self.assertEqual(trace["stats"]["scientific_calls"], 2)
+                    if method == "reflexion":
+                        self.assertEqual([t["self_evaluation"]["success"] for t in trace["trials"]],
+                                         [False, True])
+                        note = trace["reflections"][0]["reflection"]
+                        second_trial = next(p for p in trace["phases"]
+                                            if p["role"] == "actor" and p["trial"] == 2)
+                        self.assertIn(note, json.dumps(second_trial["initial_messages"]))
+
+    def test_reflexion_can_recover_after_a_trial_tool_loop(self):
+        client = DemoClient("reflexion")
+        repeated = action("SumIntegers", values=VALUES["values"])
+        client.actions = iter([
+            repeated, repeated,
+            {"finish": {"reflection": "Use the sum once, then scale it."}},
+            repeated,
+            action("ScaleInteger", value={"$observation": "o003", "field": ["total"]},
+                   factor=VALUES["factor"]),
+            {"finish": {"result": {"$observation": "o004", "field": ["result"]}}},
+            {"finish": {"success": True, "feedback": "The result is supported by the tool output."}},
+        ])
+        with TemporaryDirectory() as path:
+            report = run("reflexion", QUESTION, catalog=sample_catalog(), client=client,
+                         trace_dir=path, inputs=VALUES, answer_schema=ANSWER,
+                         max_identical_tool_steps=2, max_model_requests=7)
+        self.assertEqual(report["status"], "completed", report["failure_reason"])
+        self.assertEqual(report["trials"][0]["failure_reason"], "RepeatedToolLoop")
+        self.assertEqual(report["resource_usage"]["model_requests"], 7)
+        self.assertEqual([c["observation_id"] for c in report["calls"]],
+                         ["o001", "o002", "o003", "o004"])
+
+    def test_reflexion_stops_on_communication_failure(self):
+        class FailingClient:
+            def request(self, messages, **options):
+                raise CommunicationError("Unavailable", service="demo", category="transport_error")
+
+        with TemporaryDirectory() as path:
+            report = run("reflexion", QUESTION, catalog=sample_catalog(), client=FailingClient(),
+                         trace_dir=path, inputs=VALUES, answer_schema=ANSWER)
+        self.assertEqual(report["status"], "failed")
+        self.assertEqual(report["infrastructure_failure"]["category"], "transport_error")
+        self.assertEqual(report["resource_usage"]["model_requests"], 1)
+        self.assertEqual([phase["role"] for phase in report["phases"]], ["actor"])
+
+    def test_reflexion_review_cannot_call_tools(self):
+        client = DemoClient("reflexion")
+        client.actions = iter([
+            {"finish": {"result": 17}},
+            action("SumIntegers", values=VALUES["values"]),
+        ])
+        with TemporaryDirectory() as path:
+            report = run("reflexion", QUESTION, catalog=sample_catalog(), client=client,
+                         trace_dir=path, inputs=VALUES, answer_schema=ANSWER,
+                         max_trials=1, max_protocol_errors=1)
+        self.assertEqual(report["status"], "failed")
+        self.assertEqual(report["calls"], [])
+        self.assertEqual(report["stats"]["rejected_actions"], 1)
 
     def test_two_retrievers_from_the_supplied_catalogue(self):
         catalog = sample_catalog()

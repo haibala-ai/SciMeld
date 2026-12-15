@@ -1,6 +1,6 @@
 # SciMeld
 
-SciMeld orchestrates tools for scientific tasks. The package also includes ReAct and SciToolAgent baselines.
+SciMeld orchestrates tools for scientific tasks. The package also includes ReAct, Reflexion, and SciToolAgent baselines.
 
 ## How SciMeld works
 
@@ -21,17 +21,19 @@ python -m pip install .
 scimeld-demo --method all --trace-dir runs/demo
 ```
 
-The offline demo runs all three methods and saves a JSON trajectory for each.
+The offline demo runs all four methods and saves a JSON trajectory for each.
 
 ## Use your own tools
 
 Use `ToolCatalog` to register tool contracts and handlers. Call `scimeld.run()` with a question, a catalog, and a model client. SciMeld and SciToolAgent also take an `Embeddings` adapter. `OpenAICompatible` connects to hosted or local model endpoints.
 
-The available methods are `scimeld`, `react`, and `scitoolagent`. SciMeld accepts the ablations `wo-exp`, `wo-parallel`, `wo-early-stop`, `wo-local-repair`, and `wo-all` through the `scimeld_ablation` option.
+The available methods are `scimeld`, `react`, `reflexion`, and `scitoolagent`. SciMeld accepts the ablations `wo-exp`, `wo-parallel`, `wo-early-stop`, `wo-local-repair`, and `wo-all` through the `scimeld_ablation` option.
 
 ## Baselines
 
-ReAct and SciToolAgent are included in this package. Additional baseline implementations are available in their upstream repositories.
+ReAct, Reflexion, and SciToolAgent are included. [Reflexion](https://github.com/noahshinn/reflexion) uses a ReAct actor, self-evaluation, and task-local reflections. Set `max_trials` to bound the number of attempts.
+
+Additional baselines are available in their upstream repositories.
 
 - [ChemCrow](https://github.com/ur-whitelab/chemcrow-public)
 - [CACTUS](https://github.com/pnnl/cactus)

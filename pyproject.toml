@@ -20,6 +20,7 @@ packages = [
     "scimeld.baselines",
     "scimeld.baselines.common",
     "scimeld.baselines.react",
+    "scimeld.baselines.reflexion",
     "scimeld.baselines.scimeld",
     "scimeld.baselines.scimeld.ablation",
     "scimeld.baselines.scitoolagent",
