@@ -1,6 +1,16 @@
 # SciMeld
 
-SciMeld coordinates tool calls through a task graph. It retrieves relevant tools, runs independent steps in parallel, reviews intermediate results, and repairs failed branches. The package also includes ReAct and SciToolAgent baselines.
+SciMeld orchestrates tools for scientific tasks. The package also includes ReAct and SciToolAgent baselines.
+
+## How SciMeld works
+
+![SciMeld workflow with a planner, tool executor, and reviewer](asset/main.png)
+
+1. The planner decomposes the question, retrieves relevant tools using their descriptions and typed inputs and outputs, and builds a task graph with dependencies and screening conditions.
+2. The executor binds tool arguments to the supplied inputs or validated intermediate results. It runs independent, ready steps in parallel.
+3. The reviewer checks tool outputs and updates screening conditions. SciMeld stops branches that fail screening and repairs failed parts of the graph while retaining valid results.
+
+Each role can reuse procedures verified earlier in the same task. SciMeld returns the final answer and records the execution trace.
 
 ## Quick start
 
